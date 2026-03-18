@@ -1,15 +1,15 @@
 # jenkins-pipeline-analyzer
 
-Connects to any Jenkins instance via the REST API, fetches recent build history across all jobs, and produces a self-contained interactive HTML report — no server required.
+Connects to any Jenkins instance via the REST API, fetches recent build history across all jobs, and produces a self-contained interactive HTML report, no server required.
 
 ## Features
 
-- **Pass rate per job** — color-coded green/amber/red health indicators
-- **Average build duration** — ranked by slowest jobs
-- **Flakiness detection** — scores jobs by how often they alternate pass/fail; flags anything above the configurable threshold
-- **Trend analysis** — compares first-half vs second-half pass rates to classify each job as improving, stable, or degrading
-- **Rich terminal summary** — color-coded table printed after every run
-- **Single-file HTML output** — embeds interactive Plotly charts; open in any browser
+- **Pass rate per job** - color-coded green/amber/red health indicators
+- **Average build duration** - ranked by slowest jobs
+- **Flakiness detection** - scores jobs by how often they alternate pass/fail; flags anything above the configurable threshold
+- **Trend analysis** - compares first-half vs second-half pass rates to classify each job as improving, stable, or degrading
+- **Rich terminal summary** - color-coded table printed after every run
+- **Single-file HTML output** - embeds interactive Plotly charts; open in any browser
 
 ## Quick Start
 
