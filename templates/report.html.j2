@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jenkins Pipeline Report</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0; background: #f1f5f9; color: #1e293b;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 24px; }
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+      color: white; padding: 28px 32px; border-radius: 12px; margin-bottom: 24px;
+    }
+    header h1 { margin: 0 0 8px; font-size: 1.6rem; font-weight: 700; }
+    header p  { margin: 0; opacity: 0.65; font-size: 0.875rem; }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .card {
+      background: white; border-radius: 10px; padding: 20px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      border-left: 5px solid #6366f1; text-align: center;
+    }
+    .card.good  { border-left-color: #22c55e; }
+    .card.warn  { border-left-color: #f59e0b; }
+    .card.bad   { border-left-color: #ef4444; }
+    .card-value { font-size: 2.1rem; font-weight: 700; line-height: 1; }
+    .card-label {
+      font-size: 0.7rem; color: #64748b; text-transform: uppercase;
+      letter-spacing: 0.06em; margin-top: 6px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(540px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .chart-card {
+      background: white; border-radius: 10px; padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+
+    .section-title { font-size: 1.1rem; font-weight: 600; margin: 0 0 14px; }
+
+    table {
+      width: 100%; border-collapse: collapse; background: white;
+      border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08);
+      overflow: hidden; margin-bottom: 20px;
+    }
+    th {
+      background: #f8fafc; padding: 11px 14px; text-align: left;
+      font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em;
+      color: #64748b; border-bottom: 1px solid #e2e8f0;
+    }
+    td { padding: 11px 14px; border-top: 1px solid #f1f5f9; font-size: 0.875rem; }
+    tr:hover td { background: #f8fafc; }
+
+    .good { color: #16a34a; font-weight: 600; }
+    .warn { color: #d97706; font-weight: 600; }
+    .bad  { color: #dc2626; font-weight: 600; }
+
+    .trend-improving        { color: #16a34a; }
+    .trend-degrading        { color: #dc2626; }
+    .trend-stable           { color: #6366f1; }
+    .trend-insufficient_data { color: #94a3b8; }
+
+    .alert-box {
+      background: #fffbeb; border: 1px solid #fbbf24;
+      border-radius: 10px; padding: 14px 18px; margin-top: 8px;
+      font-size: 0.875rem;
+    }
+    .alert-box strong { color: #92400e; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Jenkins Pipeline Health Report</h1>
+    <p>Generated {{ generated_at }} &nbsp;&middot;&nbsp; Last {{ report.period_days }} days &nbsp;&middot;&nbsp; {{ report.jenkins_url }}</p>
+  </header>
+
+  <div class="summary">
+    <div class="card">
+      <div class="card-value">{{ report.total_jobs }}</div>
+      <div class="card-label">Jobs Analyzed</div>
+    </div>
+    <div class="card {% if report.overall_pass_rate >= 0.9 %}good{% elif report.overall_pass_rate >= 0.7 %}warn{% else %}bad{% endif %}">
+      <div class="card-value">{{ "%.0f%%"|format(report.overall_pass_rate * 100) }}</div>
+      <div class="card-label">Overall Pass Rate</div>
+    </div>
+    <div class="card {% if report.flaky_jobs|length == 0 %}good{% elif report.flaky_jobs|length <= 2 %}warn{% else %}bad{% endif %}">
+      <div class="card-value">{{ report.flaky_jobs|length }}</div>
+      <div class="card-label">Flaky Jobs</div>
+    </div>
+    <div class="card {% if report.jobs|selectattr('trend','equalto','degrading')|list|length == 0 %}good{% else %}warn{% endif %}">
+      <div class="card-value">{{ report.jobs|selectattr('trend','equalto','degrading')|list|length }}</div>
+      <div class="card-label">Degrading Jobs</div>
+    </div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">{{ charts.pass_rate|safe }}</div>
+    <div class="chart-card">{{ charts.duration|safe }}</div>
+    {% if charts.flaky %}
+    <div class="chart-card">{{ charts.flaky|safe }}</div>
+    {% endif %}
+    <div class="chart-card">{{ charts.trend|safe }}</div>
+  </div>
+
+  <h2 class="section-title">Job Details</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Job</th>
+        <th>Builds</th>
+        <th>Pass Rate</th>
+        <th>Avg Duration</th>
+        <th>Flaky Score</th>
+        <th>Trend</th>
+        <th>Last Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for job in report.jobs|sort(attribute='pass_rate') %}
+      <tr>
+        <td><strong>{{ job.job_name }}</strong></td>
+        <td>{{ job.total_builds }}</td>
+        <td class="{% if job.pass_rate >= 0.9 %}good{% elif job.pass_rate >= 0.7 %}warn{% else %}bad{% endif %}">
+          {{ "%.0f%%"|format(job.pass_rate * 100) }}
+        </td>
+        <td>{{ duration_label(job.avg_duration_seconds) }}</td>
+        <td class="{% if job.flaky_score > 0.4 %}bad{% elif job.flaky_score > 0.2 %}warn{% endif %}">
+          {{ "%.2f"|format(job.flaky_score) }}
+        </td>
+        <td class="trend-{{ job.trend }}">{{ job.trend.replace('_', ' ') }}</td>
+        <td>{{ job.last_build_status.value if job.last_build_status else '&mdash;' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if report.flaky_jobs %}
+  <div class="alert-box">
+    <strong>Flaky jobs detected:</strong> {{ report.flaky_jobs|join(', ') }}
+    &mdash; These jobs show alternating pass/fail patterns (flaky score &gt; 0.40) and may need investigation.
+  </div>
+  {% endif %}
+
+</div>
+</body>
+</html>

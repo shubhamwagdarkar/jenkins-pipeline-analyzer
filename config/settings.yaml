@@ -1,0 +1,9 @@
+jenkins:
+  request_timeout_seconds: 30
+  default_build_count: 50
+  default_period_days: 7
+
+report:
+  default_output_path: "output/report.html"
+  flaky_threshold: 0.4
+  trend_delta_threshold: 0.10
