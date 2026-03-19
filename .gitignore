@@ -11,3 +11,4 @@ build/
 output/
 *.html
 !templates/
+EXPLAINER.md
